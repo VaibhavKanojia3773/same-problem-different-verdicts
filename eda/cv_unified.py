@@ -208,7 +208,10 @@ def load_states():
     st = {}
     for f in glob.glob(str(RAW / "k18/**/hs_last_sys_solve.npz"), recursive=True):
         z = np.load(f, allow_pickle=True)
-        st[Path(f).parent.name] = (list(z["uids"]), z["hs"].astype(np.float32))
+        hs = z["hs"].astype(np.float32)
+        n_layers = int(z["n_layers"]) if "n_layers" in z.files else hs.shape[1]
+        layers = list(z["layers"]) if "layers" in z.files else list(range(hs.shape[1]))
+        st[Path(f).parent.name] = (list(z["uids"]), hs, layers, n_layers)
     return st
 
 
@@ -216,10 +219,9 @@ STATES = load_states()
 WB = {}
 if STATES:
     ma = pd.read_parquet(KIT / "matharena_difficulty.parquet")
-    for enc, (uids, hs) in STATES.items():
+    for enc, (uids, hs, layers, n_layers) in STATES.items():
         idx = {u: i for i, u in enumerate(uids)}
-        nl = hs.shape[1]
-        mid = int(round(0.5 * (nl - 1)))  # pre-specified: middle layer, last prompt token (no search)
+        mid = layers.index(int(round(0.5 * (n_layers - 1))))  # pre-specified: middle layer, last prompt token (no search)
         Xr = hs[[idx[u] for u in A.uid], mid]
         # robustness probe: PCA16 + logistic, refit inside each template fold (pooled over configurations)
         s = np.full(len(A), np.nan)
@@ -232,7 +234,8 @@ if STATES:
         WB[f"probe[{enc}]"] = s
         # label-free difficulty direction: ridge from states to MathArena mean accuracy (problems outside the labelled templates)
         if "uid" in ma.columns:
-            pool = ma[ma.uid.isin(idx) & ~ma.uid.isin(set(L.uid))]
+            pool = ma[ma.uid.isin(idx) & ~ma.uid.map(P.template_key).isin(set(L.template_key))]
+            md(f"difficulty direction [{enc}]: fit on {len(pool)} MathArena problems outside the labelled templates, layer {layers[mid]} of {n_layers}")
             if len(pool) >= 40:
                 tgt = np.log(np.clip(pool.all_models_acc, .02, .98) / (1 - np.clip(pool.all_models_acc, .02, .98)))
                 reg = make_pipeline(StandardScaler(), PCA(n_components=32, random_state=0), Ridge(alpha=10.0))
@@ -286,6 +289,9 @@ md(mdtable(R[[c for c in cols if c in R.columns]]))
 tot = R[["n", "rule_in_sample", "rule_cv", "majority_cv", "length_cv", "text3_cv"]].sum()
 md(f"\nPooled over configurations: rule in-sample {tot.rule_in_sample}/{tot.n}, rule CV {tot.rule_cv}/{tot.n} "
    "[{:.2f}, {:.2f}]".format(*wilson(tot.rule_cv, tot.n)) + f", majority CV {tot.majority_cv}/{tot.n}, length rule CV {tot.length_cv}/{tot.n}, text3 CV {tot.text3_cv}/{tot.n}")
+for k in WB:
+    c = int(R[f"cv_{k}"].sum())
+    md(f"Pooled CV accuracy, {k} (threshold refit per configuration and fold): {c}/{tot.n} " + "[{:.2f}, {:.2f}]".format(*wilson(c, tot.n)))
 md(f"\nPooled AUC over all rows: text3 {auc(A.y.values, A.text3.values):.3f}; length {auc(A.y.values, -A.length.values):.3f}"
    + "".join(f"; {k} {auc(A.y.values, A[k].values):.3f}" for k in WB))
 md("\nOlmo effective cap (in-sample accuracy of >= 1 of 3 closes within c): "

@@ -171,6 +171,14 @@ Anything fitted — a threshold, a logistic model — is refit inside each train
 | majority label of the training fold | 59 | 0.74 |
 | text control: 3 features, pooled logistic | 57 | 0.71 |
 | text control: problem length, threshold refit per fold | 46 | 0.58 |
+| white-box: label-free difficulty direction, DeepSeek prompt states | 57 | 0.71 |
+| white-box: label-free difficulty direction, Skywork prompt states | 48 | 0.60 |
+| white-box: robustness probe (PCA-16 + logistic), Skywork prompt states | 51 | 0.64 |
+| white-box: robustness probe (PCA-16 + logistic), DeepSeek prompt states | 45 | 0.56 |
+
+White-box readouts use the last prompt token at the pre-specified middle layer (no layer search) and are refit inside the same folds; the
+difficulty direction is fit without labels on 262 MathArena problems outside the labelled templates. Threshold-free pooled AUCs: text control
+0.80, difficulty direction 0.81 (DeepSeek) and 0.70 (Skywork), robustness probe 0.69 (DeepSeek) and 0.67 (Skywork).
 
 Two things are worth stating plainly. The behavioural rules beat both controls overall, but **not everywhere**: on Skywork and gpt-oss low the
 text control or the majority label does as well or better, and on public rows — where labels mostly follow the problem — a problem-level
