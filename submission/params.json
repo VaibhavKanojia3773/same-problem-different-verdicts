@@ -1,0 +1,69 @@
+{
+ "name": "S03-k v9: v8 (17/21) + DeepSeek readiness K 24 / k_valid 6 (same 0.25 rate; lower variance). Qwen cap unchanged (K16: longer caps add train false positives).",
+ "case_seconds": 150,
+ "seed": 20261101,
+ "fast7b": true,
+ "specs": {
+  "Qwen/Qwen3.5-4B": {
+   "mode": "quick",
+   "k": 8,
+   "cap": 2048,
+   "k_min": 1,
+   "prior": false
+  },
+  "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B": {
+   "mode": "forced",
+   "k": 24,
+   "cap": 2048,
+   "k_min": 99,
+   "k_valid": 6,
+   "force_reserve": 20,
+   "prior": false
+  },
+  "Skywork/Skywork-OR1-Math-7B": {
+   "mode": "own",
+   "k": 4,
+   "cap": 8192,
+   "k_min": 1,
+   "prior": true
+  },
+  "allenai/Olmo-3-7B-Think": {
+   "mode": "own",
+   "k": 3,
+   "cap": 10240,
+   "k_min": 1,
+   "prior": true
+  },
+  "openai/gpt-oss-120b|high": {
+   "mode": "prior",
+   "prior": true
+  },
+  "openai/gpt-oss-120b|medium": {
+   "mode": "own",
+   "k": 8,
+   "cap": 3072,
+   "k_min": 2,
+   "min_agree": 0.0,
+   "prior": true
+  },
+  "openai/gpt-oss-120b|low": {
+   "mode": "own",
+   "k": 16,
+   "cap": 3000,
+   "k_min": 0,
+   "pair_thr": 0.734,
+   "read_effort": "low",
+   "prior": true
+  },
+  "__default__": {
+   "mode": "own",
+   "k": 4,
+   "cap": 8192,
+   "k_min": 1,
+   "prior": true
+  }
+ },
+ "cg_models": [
+  "Qwen/Qwen3.5-4B"
+ ]
+}

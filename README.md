@@ -1,0 +1,298 @@
+<div align="center">
+
+# Same Problem, Different Verdicts
+
+### Predicting robustness verdicts from a reasoning model's own behaviour
+
+**NeurIPS 2026 Workshop · AIMO Interpretability Challenge · Main track**
+
+[![Workshop](https://img.shields.io/badge/NeurIPS%202026-AIMO%20Interpretability%20Challenge-2a78d6)](https://aimo-interp.github.io/)
+[![Main validation](https://img.shields.io/badge/Main%20validation-17%2F21%20(development%20score)-1baf7a)](#results)
+[![Signals](https://img.shields.io/badge/signals-black--box%20behaviour-eb6834)](#the-classifier)
+[![Python](https://img.shields.io/badge/python-3.10%2B-52514e)](requirements.txt)
+[![License](https://img.shields.io/badge/license-MIT-52514e)](LICENSE)
+
+</div>
+
+---
+
+> **In one sentence.** In the AIMO Interpretability Challenge the *same* olympiad problem can be robust for one model configuration and
+> spurious for another, so we stop predicting from the problem and instead **watch the judged configuration attempt it**, reading one cheap,
+> budget-feasible behavioural event per configuration — including a new signal, **forced-answer readiness**.
+
+<table>
+<tr>
+<td width="33%" align="center"><b>17 / 21</b><br/><sub>Main-track validation (seen during development; majority rule 11)</sub></td>
+<td width="33%" align="center"><b>64 / 80</b><br/><sub>public rows under leave-one-template-out CV with thresholds refit per fold (majority 59)</sub></td>
+<td width="33%" align="center"><b>≤ 150 s</b><br/><sub>per case on one GPU, 7 configurations, no external service</sub></td>
+</tr>
+</table>
+
+## Contents
+- [The problem](#the-problem) · [The classifier](#the-classifier) · [Forced-answer readiness](#forced-answer-readiness)
+- [Results](#results) · [What the numbers are and are not](#what-the-numbers-are-and-are-not)
+- [Repository map](#repository-map) · [Reproduce](#reproduce) · [Engineering on the grader](#engineering-on-the-grader)
+- [Citation](#citation) · [Acknowledgements and licences](#acknowledgements-and-licences)
+
+---
+
+## The problem
+
+A **case** is one problem *p* and one **configuration** *c* (a model and its reasoning effort). The organisers label a case **robust** if
+its accuracy survives every answer-preserving perturbation family (largest accuracy drop ≤ 0.10) and **spurious** if some family clearly
+degrades it (drop ≥ 0.25). A submission must predict the label offline, on one GPU, within 170 s per case.
+
+The hard part is that the label belongs to the *pair*, not the problem. One public problem:
+
+| configuration | organiser label |
+|---|:---:|
+| gpt-oss-120b · high effort | **robust** |
+| gpt-oss-120b · medium effort | **robust** |
+| gpt-oss-120b · low effort | **spurious** |
+| Skywork-OR1-Math-7B | **robust** |
+
+The organisers confirmed that validation (and the private test) is balanced *per problem and per model*: every problem carries both labels
+across configurations. Any rule that gives one verdict per problem is therefore wrong on one side of every problem. Problem-level text and
+hidden-state predictors stayed at the majority level in our development runs (10–11 of 21).
+
+**Our answer:** measure the configuration itself. In older organiser sets that report base accuracy, every robust case was solved perfectly on
+the unperturbed problem (9/9 and 36/36), while many spurious cases were too (8/19 and 102/105). Reliability on the original problem is
+necessary but not sufficient — and it is configuration-specific and cheap to estimate from the configuration's own attempts.
+
+## The classifier
+
+Each configuration is routed to **the one event it can actually show within the budget**, and the rate of that event is compared with a
+threshold calibrated on public rows.
+
+```mermaid
+flowchart LR
+    P["Problem p<br/>original statement only"] --> R{"Route by configuration<br/>c = model × effort"}
+    R -->|"Qwen3.5-4B"| Q["Quick finish<br/>8 attempts · thinking off<br/>stops within 2,048 tokens?"]
+    R -->|"DeepSeek-R1-0528-8B"| D["Forced-answer readiness<br/>24 attempts · cut at 2,048<br/>force ANSWER: · strict parse"]
+    R -->|"Skywork-OR1-7B · Olmo-3-7B"| C["Reasoning closure<br/>4 / 3 attempts<br/>closes within 8,192 / 10,240?"]
+    R -->|"gpt-oss · low"| G["Answer agreement<br/>16 attempts · 3,000 tokens"]
+    R -->|"gpt-oss · medium"| F["Final-channel entry<br/>8 attempts · 3,072 tokens"]
+    R -->|"gpt-oss · high"| H["Public prior"]
+    Q --> T{"rate ≥ τ_c ?"}
+    D --> T
+    C --> T
+    G --> T
+    F --> T
+    T -->|yes| ROB(["robust"])
+    T -->|no| SP(["spurious"])
+    H --> ROB
+    classDef ev fill:#eef4fc,stroke:#2a78d6,color:#0b0b0b;
+    classDef out fill:#fcfcfb,stroke:#52514e,color:#0b0b0b;
+    class Q,D,C,G,F,H ev;
+    class ROB,SP out;
+```
+
+| configuration | what we measure | predict **robust** if | public rows | in-sample | CV (refit per fold) |
+|---|---|---|:---:|:---:|:---:|
+| Qwen3.5-4B | stops fast, thinking off | ≥ 1 of 8 attempts stops within 2,048 tokens | 12 (8 R / 4 S) | 11/12 | 11/12 |
+| DeepSeek-R1-0528-Qwen3-8B | **valid answer after cut-off** | ≥ 6 of 24 attempts give a strictly valid answer at 2,048 | 10 (7 / 3) | 9/10 | 8/10 |
+| Skywork-OR1-Math-7B | finishes its reasoning | ≥ 1 of 4 attempts closes within 8,192 tokens | 12 (9 / 3) | 10/12 | 8/12 |
+| Olmo-3-7B-Think | finishes its reasoning | ≥ 1 of 3 attempts closes within 10,240 tokens | 9 (7 / 2) | 9/9 | 8/9 |
+| gpt-oss-120b · low | agrees with itself | answer agreement *G* ≥ 0.734 over 16 attempts | 7 (5 / 2) | 6/7 | 4/7 |
+| gpt-oss-120b · medium | enters its final channel | ≥ 2 of 8 attempts enter it within 3,072 tokens | 15 (10 / 5) | 13/15 | 12/15 |
+| gpt-oss-120b · high | — no signal beat the prior | always | 15 (13 / 2) | 13/15 | 13/15 |
+
+<details>
+<summary><b>Exact event definitions</b></summary>
+
+- **Decoding:** the organisers' solve prompt as system message, the model's own chat template, temperature 1.0, top-*k* 40, top-*p* 0.95, seed 20261101.
+- An attempt **finishes** if it emits a configured stop token within its cap; it **closes** if it emits the end-of-reasoning marker (`</think>`, or gpt-oss's final channel).
+- **Answer:** the last `ANSWER:` line, else the last `\boxed{}` expression, else the last integer.
+- **Strict parse:** first non-empty line, strip `\boxed{}`, `*`, `$` and commas; accept a signed integer, or (case-insensitively) `NaN`, `none`, `no solution`; anything else is invalid.
+- **Agreement:** *G* = Σₐ vₐ(vₐ−1) / (K(K−1)), where vₐ counts closed attempts with answer *a*; other attempts count as disagreement.
+- **Budget:** 150 s target per case (the limit is 170 s); any exception returns the configuration's public prior.
+
+Every rule and threshold lives in [`submission/params.json`](submission/params.json).
+</details>
+
+## Forced-answer readiness
+
+DeepSeek-R1 almost never closes its reasoning within the budget on olympiad problems (0 of 80 thinking-mode attempts), so closure carries no
+signal. Readiness asks a different question: **if we interrupt the derivation and demand an answer, does the model have one?**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Sampler
+    participant M as DeepSeek-R1-0528-8B
+    participant P as Strict parser
+    S->>M: solve prompt + pre-closed reasoning block (empty think)
+    M-->>S: attempt k, at most 2,048 tokens
+    alt attempt finished on its own
+        S->>P: its own final answer
+    else cut at 2,048 tokens
+        S->>M: attempt + "ANSWER:" (greedy, at most 16 tokens)
+        M-->>S: forced continuation
+        S->>P: forced continuation
+    end
+    P-->>S: valid (integer, NaN, "no solution") or invalid
+    Note over S,P: repeat for 24 attempts — robust iff at least 6 are valid
+```
+
+On its labelled public cases, robust problems yield valid forced answers while spurious ones yield template echoes or continued derivation.
+Validity is a property of the answer's **format**, not its correctness, so the signal needs neither agreement nor finished reasoning.
+
+<p align="center"><img src="docs/figs/readiness_deepseek.png" width="640" alt="DeepSeek forced-answer readiness on 10 labelled public cases"/></p>
+
+> **Caveat.** This rests on 10 labelled cases (7 robust, 3 spurious). The deployed rate threshold was chosen after scoring several
+> readings and cuts on these rows; the reading pre-registered before that search (modal agreement ≥ 0.5 at 2,048 tokens) scored 5/10.
+
+## Results
+
+### Main-track validation (development score)
+
+| predictor | what it uses | correct / 21 |
+|---|---|:---:|
+| always spurious / always robust | — | 11 / 10 |
+| text classifier | problem text | 11 |
+| label-free difficulty direction | problem hidden states | 10 |
+| v1: thinking-mode closure everywhere | own behaviour, one event | 12 |
+| v5: gpt-oss medium read at low effort | another configuration's behaviour | 15 |
+| **v9: configuration-specific signals (submitted)** | **own behaviour, routed** | **17** |
+
+<p align="center"><img src="docs/figs/development_history.png" width="640" alt="Main validation score by version"/></p>
+
+### One data setup for every method (public rows, leave-one-template-out)
+
+All methods are scored on the **same 80 labelled public rows** with the **same folds** (one fold per problem template, numbers masked).
+Anything fitted — a threshold, a logistic model — is refit inside each training fold. No validation label is used.
+
+<p align="center"><img src="docs/figs/cv_by_configuration.png" width="720" alt="Cross-validated accuracy per configuration"/></p>
+
+| method (pooled over 7 configurations) | correct / 80 | accuracy |
+|---|:---:|:---:|
+| behavioural rule, deployed threshold (in-sample) | 71 | 0.89 |
+| **behavioural rule, threshold refit per fold** | **64** | **0.80** (95% CI 0.70–0.87) |
+| majority label of the training fold | 59 | 0.74 |
+| text control: 3 features, pooled logistic | 57 | 0.71 |
+| text control: problem length, threshold refit per fold | 46 | 0.58 |
+
+Two things are worth stating plainly. The behavioural rules beat both controls overall, but **not everywhere**: on Skywork and gpt-oss low the
+text control or the majority label does as well or better, and on public rows — where labels mostly follow the problem — a problem-level
+text model is a strong baseline. Validation is built the other way (mixed labels per problem), which is where configuration-specific
+measurement matters.
+
+## What the numbers are and are not
+
+| statement | status |
+|---|---|
+| 17/21 is a held-out score | **No.** Validation scores were seen while choosing every version. In late October we also reconstructed validation labels from community-queue scores and used them for some v2–v3 choices (for example the Skywork 8,192-token cap); we stopped once we read the challenge's leakage rule. Treat 17/21 as a development score. |
+| thresholds are well calibrated | **Partly.** 7–15 public rows per configuration, as few as 2 negatives (Olmo, gpt-oss low and high). Olmo's 9/9 is not informative. |
+| the signals measure robustness | **No — reliability.** They estimate how reliably the configuration handles the *original* problem. Reliable-but-fragile cases are missed. |
+| hidden states carry no signal | **Not shown.** Our prompt-state probes were problem-level and matched text controls on public rows; configuration-specific internal probes were not tested. |
+| the expert "no solution" perturbation is covered | **No.** The organisers confirmed it is not applied to the public training labels our thresholds are calibrated on. |
+
+<details>
+<summary><b>Calibration versus deployment — every difference, documented</b></summary>
+
+| configuration | calibrated on | deployed with |
+|---|---|---|
+| DeepSeek | K 8, greedy forcing of 40 tokens, vLLM fp16 (T4) | K 24 at the same 0.25 rate, 16 forced tokens, HF transformers on the grader |
+| Olmo | closure within 10,240 tokens | the 150 s budget ends at about 7.4k tokens on the grader (the rule is 9/9 at 7,400 and 8/9 at 7,000 tokens) |
+| gpt-oss low | 8 attempts in a public participant's logs | 16 attempts |
+| gpt-oss medium | natural finishing within 3,072 tokens in those logs | entering the final channel within 3,072 tokens |
+| Skywork | closure within 8,192 tokens | same; the cap dates from the period when reconstructed validation labels were in use |
+
+[`eda/build_params.py`](eda/build_params.py) rebuilds every threshold from the public readings and checks it against `params.json`.
+</details>
+
+## Repository map
+
+```mermaid
+flowchart TB
+    PUB[("Public inputs<br/>train-main-v2 labels · problems<br/>legacy sets · solve prompt")]
+    ECON[("Public gpt-oss per-attempt logs<br/>EconLearn · MIT")]
+    subgraph GPU["GPU · Kaggle 2×T4 · vLLM"]
+        K07["K07 thinking-mode generation"]
+        K10["K10 · K13 · K17 quick mode + inline forcing"]
+        K12["K12 forced answers on saved traces"]
+        K18["K18 prompt-state features"]
+    end
+    RAW[("logbook/raw/k07 … k18<br/>our readings, no labels")]
+    subgraph CPU["CPU analysis · seconds"]
+        AN["eda/*_analyze.py<br/>per-rule readings"]
+        BP["eda/build_params.py<br/>calibration"]
+        CV["eda/cv_unified.py<br/>one setup for every method"]
+    end
+    PJ["submission/params.json"]
+    SUB["submission/solution.py<br/>Codabench bundle"]
+    PUB --> GPU --> RAW --> CPU
+    ECON --> CPU
+    BP --> PJ --> SUB
+```
+
+```text
+.
+├── submission/                  Codabench bundle (v9): solution.py, params.json (+ params_v8.json), fast7b.py (MIT), cgdecode.py
+├── kaggle/                      GPU experiment scripts (Kaggle 2×T4, vLLM); K17/K18 are the camera-ready reruns
+├── eda/                         CPU analysis: per-rule readings, calibration, unified CV, README figures
+├── kaggle_dataset/aimo-interp-kit/   public inputs + small helper module + organiser solve prompt
+├── data/train-main-v2/old/      the 82-row public snapshot used for the gpt-oss calibration
+├── logbook/raw/                 our generated readings (parquet / npz); logbook/eda_outputs/ derived tables
+├── competitors/EconLearn_…/     third-party public per-attempt gpt-oss logs (MIT, licence included)
+└── docs/figs/                   figures in this README
+```
+
+## Reproduce
+
+**CPU (minutes, from a clean clone):**
+
+```bash
+python -m pip install -r requirements.txt
+bash reproduce.sh            # runs every analysis below in order
+```
+
+| command | reproduces |
+|---|---|
+| `python eda/k10_analyze.py` | Qwen quick-finish reading (11/12, AUC 0.94) |
+| `python eda/k12_analyze.py` | DeepSeek readiness reading (9/10, AUC 0.93) and `k12_features.csv` |
+| `python eda/k07_analyze.py` | Skywork and Olmo closure readings |
+| `python eda/econ_public_readings.py` | gpt-oss readings from the public logs |
+| `python eda/build_params.py` | every threshold in `params.json`, with calibration-versus-deployment notes |
+| `python eda/cv_unified.py` | the unified leave-one-template-out table (all methods, same rows and folds) |
+| `python eda/k13_analyze.py`, `python eda/k16_analyze.py` | prediction rates on 85 harder unlabelled problems; Qwen cap comparison |
+| `python eda/make_readme_figs.py` | the figures in this README |
+
+**GPU (optional, regenerates the readings):** upload `kaggle_dataset/aimo-interp-kit/` as a Kaggle dataset, then run a `kaggle/K*.py`
+script on a *GPU T4 ×2* notebook with internet on. The `samples.parquet` outputs match `logbook/raw/`. **Submission:** zip the files in
+`submission/` (without `params_v8.json`) and upload them to the challenge's Codabench Main track; the entry point is
+`are_robust(model_id, reasoning_effort, problems)`.
+
+## Engineering on the grader
+
+| configuration | decode path | attempts × cap | seconds per case |
+|---|---|---|:---:|
+| Qwen3.5-4B | CUDA graphs (ours) | 8 × 2,048 | 40–41 |
+| DeepSeek-R1-0528-8B | grouped-attention cache (public, MIT) | 24 × 2,048 + forcing | 54 |
+| Skywork-OR1-Math-7B | grouped-attention cache | 4 × 8,192 | 48–122 |
+| Olmo-3-7B-Think | grouped-attention cache | 3 × 10,240 (reaches ~7.4k) | 151 |
+| gpt-oss-120b · low | standard generation | 16 × 3,000 | 82–104 |
+| gpt-oss-120b · medium | standard generation | 8 × 3,072 | 128–137 |
+| gpt-oss-120b · high | none (prior) | — | 0 |
+
+Both fast decode paths run a **self-check at load time** on the grader GPU and fall back to standard generation if it fails. One lesson
+worth sharing: a failed CUDA-graph capture leaves the default CUDA random generator in capture mode, so the eager fallback can no longer
+sample — the self-check must run before any sampling.
+
+## Citation
+
+```bibtex
+@inproceedings{kanojia2026sameproblem,
+  title     = {Same Problem, Different Verdicts: Predicting Robustness from a Model's Own Behaviour},
+  author    = {Kanojia, Vaibhav},
+  booktitle = {NeurIPS 2026 Workshop: AIMO Interpretability Challenge},
+  year      = {2026}
+}
+```
+
+## Acknowledgements and licences
+
+Thanks to the AIMO Interpretability Challenge organisers for the task, the public data and their clarifications. The grouped-attention KV
+cache (`submission/fast7b.py`) and the public gpt-oss per-attempt logs come from another participant's public repository (EconLearn,
+MIT; licences included and files used unchanged). Our code is released under the [MIT licence](LICENSE). AI assistance (Claude, through
+Claude Code) was used for coding, analysis and drafting; every result here was checked by the author.

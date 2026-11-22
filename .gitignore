@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+*.tex
+*.aux
+*.log
+!competitors/**/training/runs/*.log
+kaggle.json

@@ -1,0 +1,9 @@
+# CPU analysis (every table and figure from the shipped readings)
+numpy>=1.26
+pandas>=2.1
+pyarrow>=14
+scikit-learn>=1.4
+matplotlib>=3.8
+tabulate>=0.9
+# GPU scripts (kaggle/K*.py) install vLLM in their own environment; the submission targets the
+# organisers' image: torch 2.12 + CUDA 13.2, transformers 5.13.
