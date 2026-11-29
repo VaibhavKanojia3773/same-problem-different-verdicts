@@ -250,7 +250,7 @@ def main():
     if not py.exists():
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True)
         subprocess.run([sys.executable, "-m", "uv", "venv", str(venv), "--python", sys.executable, "--seed"], check=True)
-        r = subprocess.run([sys.executable, "-m", "uv", "pip", "install", "--python", str(py), "vllm", "pandas", "pyarrow", "wrapt"],
+        r = subprocess.run([sys.executable, "-m", "uv", "pip", "install", "--python", str(py), os.environ.get("AIMO_VLLM", "vllm"), "pandas", "pyarrow", "wrapt"],
                            capture_output=True, text=True)
         log("uv pip rc", r.returncode, r.stderr[-800:])
     runs = [r.split("|") for r in os.environ.get("AIMO_RUNS", f"{MODEL}|{K}|{CAP}|{SEED}").split(";") if r.strip()]

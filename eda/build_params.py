@@ -1,12 +1,12 @@
-"""Training pipeline of the submitted classifier: rebuild every rule threshold in submission/params.json from public readings.
+"""Threshold check for submission/params.json against the public calibration readings.
     python eda/build_params.py            (run eda/k12_analyze.py first; it writes logbook/eda_outputs/k12_features.csv)
 
-"Training" here means calibration: for each configuration, the deployed signal is computed on that configuration's labelled public
-train-main-v2 rows and the count/rate threshold with the best in-sample accuracy is chosen (ties: the smaller threshold, i.e. the more
-permissive rule). gpt-oss low takes 0.734, the decision boundary of a public participant's logistic fit (EconLearn, MIT), and gpt-oss high
-keeps the public prior because no threshold on its signal beats it. The script prints the calibration table, compares it with
-submission/params.json, and records every calibration-versus-deployment difference reported in the paper.
-This is the in-sample procedure that produced v9; eda/cv_unified.py reports the same rules under leave-one-template-out refitting.
+What this does and does not show. For each configuration it computes the deployed signal on that configuration's labelled public rows
+(the calibration run of each rule), lists every threshold interval that maximises in-sample accuracy, and checks that the threshold in
+params.json lies inside one of them. It is a COMPATIBILITY check: it does not uniquely regenerate the historical choices (caps, attempt
+counts and the choice of signal were made during development, some while validation scores were visible; see the paper's appendix), and
+gpt-oss low uses a third-party decision boundary that cannot be refitted from the shipped logs. It also prints every documented difference
+between calibration and deployment. eda/cv_unified.py evaluates the same rules with thresholds refit inside folds and on fresh seeds.
 """
 import json
 import runpy
@@ -65,7 +65,7 @@ for cfg, key in KEY.items():
     iv = ", ".join(f"({lo:.3g}, {hi:.3g}]" for lo, hi in lo_hi)
     dep_acc = int(((df.sig >= dep).astype(int) == y).sum())
     print(f"{cfg:28s} {len(df):3d}  {UNIT[cfg] + ' ' + iv:36s} {best:>3d}/{len(df):<2d}  {dep:>8.3g} {('yes' if inside else f'no ({dep_acc}/{len(df)})'):>11s}  {DIFF[cfg]}")
-print("\nall data-calibrated thresholds lie in a best-accuracy interval:", ok_all,
+print("\nall data-calibrated thresholds lie in a best-accuracy interval (a compatibility check, not unique regeneration):", ok_all,
       "(gpt-oss low uses the third-party fit; it reaches", end=" ")
 g = A[A.cfg == "gpt-oss-120b|low"].copy()
 g["sig"] = g.uid.map(SIG["gpt-oss-120b|low"])

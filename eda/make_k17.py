@@ -27,6 +27,9 @@ sub("max_model_len=maxp + CAP + 16, seed=0,", "max_model_len=maxp + CAP + 16, se
 sub("max_tokens=CAP, seed=1234, logprobs=0)", "max_tokens=CAP, seed=SEED, logprobs=0)")
 sub('meta = {"model": MODEL, "K": K, "cap": CAP,', 'meta = {"model": MODEL, "K": K, "cap": CAP, "seed": SEED, "set": PSET,')
 
+# vLLM version: AIMO_VLLM (e.g. vllm==0.32.0; Qwen3.5 fails to build a flashinfer kernel on T4 under vllm 0.34)
+sub('"--python", str(py), "vllm", "pandas"', '"--python", str(py), os.environ.get("AIMO_VLLM", "vllm"), "pandas"')
+
 # orchestrator: run several (model, K, cap, seed) specs sequentially in one kernel, one worker process each
 sub('''    env = dict(os.environ, AIMO_MODEL=MODEL, VLLM_WORKER_MULTIPROC_METHOD="spawn", PYTHONUNBUFFERED="1",
                HF_HUB_DISABLE_PROGRESS_BARS="1", TQDM_DISABLE="1")

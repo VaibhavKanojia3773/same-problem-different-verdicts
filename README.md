@@ -2,13 +2,13 @@
 
 # Same Problem, Different Verdicts
 
-### Predicting robustness verdicts from a reasoning model's own behaviour
+### Evaluating behavioural signals for robustness prediction
 
 **NeurIPS 2026 Workshop · AIMO Interpretability Challenge · Main track**
 
 [![Workshop](https://img.shields.io/badge/NeurIPS%202026-AIMO%20Interpretability%20Challenge-2a78d6)](https://aimo-interp.github.io/)
 [![Main validation](https://img.shields.io/badge/Main%20validation-17%2F21%20(development%20score)-1baf7a)](#results)
-[![Signals](https://img.shields.io/badge/signals-black--box%20behaviour-eb6834)](#the-classifier)
+[![Audit](https://img.shields.io/badge/public--data%20audit-fresh%20seeds%20%C2%B7%20one%20protocol-eb6834)](#auditing-the-public-evidence)
 [![Python](https://img.shields.io/badge/python-3.10%2B-52514e)](requirements.txt)
 [![License](https://img.shields.io/badge/license-MIT-52514e)](LICENSE)
 
@@ -17,20 +17,21 @@
 ---
 
 > **In one sentence.** In the AIMO Interpretability Challenge the *same* olympiad problem can be robust for one model configuration and
-> spurious for another, so we stop predicting from the problem and instead **watch the judged configuration attempt it**, reading one cheap,
-> budget-feasible behavioural event per configuration — including a new signal, **forced-answer readiness**.
+> spurious for another, so a predictor that sees only the problem is capped. We **watch the judged configuration attempt the problem**,
+> read one cheap behavioural event per configuration (including a new **forced-answer readiness**), and then **audit how much of the
+> public evidence survives** independent reruns and a single, leakage-free evaluation protocol.
 
 <table>
 <tr>
-<td width="33%" align="center"><b>17 / 21</b><br/><sub>Main-track validation (seen during development; majority rule 11)</sub></td>
-<td width="33%" align="center"><b>64 / 80</b><br/><sub>public rows under leave-one-template-out CV with thresholds refit per fold (majority 59)</sub></td>
-<td width="33%" align="center"><b>≤ 150 s</b><br/><sub>per case on one GPU, 7 configurations, no external service</sub></td>
+<td width="33%" align="center"><b>17 / 21</b><br/><sub>Main-track validation — a development score (majority rule 11)</sub></td>
+<td width="33%" align="center"><b>11/12 → 8/12</b><br/><sub>Qwen rule: calibration run vs fresh seeds (DeepSeek 9/10 → 7/10); majority 8 and 7</sub></td>
+<td width="33%" align="center"><b>53–54 / 80</b><br/><sub>fresh-seed rules, thresholds refit per fold — below majority (59) and a text control (63)</sub></td>
 </tr>
 </table>
 
 ## Contents
 - [The problem](#the-problem) · [The classifier](#the-classifier) · [Forced-answer readiness](#forced-answer-readiness)
-- [Results](#results) · [What the numbers are and are not](#what-the-numbers-are-and-are-not)
+- [Results](#results) · [Auditing the public evidence](#auditing-the-public-evidence) · [What the numbers are and are not](#what-the-numbers-are-and-are-not)
 - [Repository map](#repository-map) · [Reproduce](#reproduce) · [Engineering on the grader](#engineering-on-the-grader)
 - [Citation](#citation) · [Acknowledgements and licences](#acknowledgements-and-licences)
 
@@ -87,15 +88,15 @@ flowchart LR
     class ROB,SP out;
 ```
 
-| configuration | what we measure | predict **robust** if | public rows | in-sample | CV (refit per fold) |
+| configuration | what we measure | predict **robust** if | public rows | calibration run | fresh seeds |
 |---|---|---|:---:|:---:|:---:|
-| Qwen3.5-4B | stops fast, thinking off | ≥ 1 of 8 attempts stops within 2,048 tokens | 12 (8 R / 4 S) | 11/12 | 11/12 |
-| DeepSeek-R1-0528-Qwen3-8B | **valid answer after cut-off** | ≥ 6 of 24 attempts give a strictly valid answer at 2,048 | 10 (7 / 3) | 9/10 | 8/10 |
-| Skywork-OR1-Math-7B | finishes its reasoning | ≥ 1 of 4 attempts closes within 8,192 tokens | 12 (9 / 3) | 10/12 | 8/12 |
-| Olmo-3-7B-Think | finishes its reasoning | ≥ 1 of 3 attempts closes within 10,240 tokens | 9 (7 / 2) | 9/9 | 8/9 |
-| gpt-oss-120b · low | agrees with itself | answer agreement *G* ≥ 0.734 over 16 attempts | 7 (5 / 2) | 6/7 | 4/7 |
-| gpt-oss-120b · medium | enters its final channel | ≥ 2 of 8 attempts enter it within 3,072 tokens | 15 (10 / 5) | 13/15 | 12/15 |
-| gpt-oss-120b · high | — no signal beat the prior | always | 15 (13 / 2) | 13/15 | 13/15 |
+| Qwen3.5-4B | stops fast, thinking off | ≥ 1 of 8 attempts stops within 2,048 tokens | 12 (8 R / 4 S) | 11/12 | 8/12 · 8/12 |
+| DeepSeek-R1-0528-Qwen3-8B | **valid answer after cut-off** | ≥ 6 of 24 attempts give a strictly valid answer at 2,048 | 10 (7 / 3) | 9/10 | 7/10 · 7/10 |
+| Skywork-OR1-Math-7B | finishes its reasoning | ≥ 1 of 4 attempts closes within 8,192 tokens | 12 (9 / 3) | 10/12 | — |
+| Olmo-3-7B-Think | finishes its reasoning | ≥ 1 of 3 attempts closes within 10,240 tokens | 9 (7 / 2) | 9/9 | — |
+| gpt-oss-120b · low | agrees with itself | answer agreement *G* ≥ 0.734 over 16 attempts | 7 (5 / 2) | 6/7 | — |
+| gpt-oss-120b · medium | enters its final channel | ≥ 2 of 8 attempts enter it within 3,072 tokens | 15 (10 / 5) | 13/15 | — |
+| gpt-oss-120b · high | — no signal beat the prior | always | 15 (13 / 2) | 13/15 | — |
 
 <details>
 <summary><b>Exact event definitions</b></summary>
@@ -109,6 +110,9 @@ flowchart LR
 
 Every rule and threshold lives in [`submission/params.json`](submission/params.json).
 </details>
+
+Frozen deployed thresholds, scored on each configuration's labelled public rows. *Fresh seeds* are two independent reruns at the deployed
+settings (only Qwen and DeepSeek were rerun; the other configurations have a single run). Majority label: Qwen 8/12, DeepSeek 7/10.
 
 ## Forced-answer readiness
 
@@ -139,8 +143,10 @@ Validity is a property of the answer's **format**, not its correctness, so the s
 
 <p align="center"><img src="docs/figs/readiness_deepseek.png" width="640" alt="DeepSeek forced-answer readiness on 10 labelled public cases"/></p>
 
-> **Caveat.** This rests on 10 labelled cases (7 robust, 3 spurious). The deployed rate threshold was chosen after scoring several
-> readings and cuts on these rows; the reading pre-registered before that search (modal agreement ≥ 0.5 at 2,048 tokens) scored 5/10.
+> **Caveat — readiness is exploratory.** On the calibration run (8 saved attempts, 40 forced tokens) it classified 9/10. Under the
+> deployed protocol (24 attempts, 16 forced tokens) two fresh seeds give **7/10**, the majority level, with AUC 0.81, and 6 of 36 public
+> problems change decision between seeds. It carries **no signal for Skywork (AUC 0.46) or Qwen (0.31, 0.44)**. The deployed threshold
+> was also chosen after scoring several readings on these 10 rows; the pre-registered reading scored 5/10.
 
 ## Results
 
@@ -157,43 +163,54 @@ Validity is a property of the answer's **format**, not its correctness, so the s
 
 <p align="center"><img src="docs/figs/development_history.png" width="640" alt="Main validation score by version"/></p>
 
-### One data setup for every method (public rows, leave-one-template-out)
+## Auditing the public evidence
 
-All methods are scored on the **same 80 labelled public rows** with the **same folds** (one fold per problem template, numbers masked).
-Anything fitted — a threshold, a logistic model — is refit inside each training fold. No validation label is used.
+**Fresh seeds.** YYXT, one of the reviewers, found that our original Qwen "replicates" shared one vLLM sampling seed (98% of attempts shared their
+first 64 tokens). Two independent seeds at the deployed settings bring both calibrated rules down to the majority level, while the
+underlying rates keep some ranking information:
 
-<p align="center"><img src="docs/figs/cv_by_configuration.png" width="720" alt="Cross-validated accuracy per configuration"/></p>
+<p align="center"><img src="docs/figs/seed_audit.png" width="720" alt="Calibration run versus fresh seeds versus majority label"/></p>
 
-| method (pooled over 7 configurations) | correct / 80 | accuracy |
-|---|:---:|:---:|
-| behavioural rule, deployed threshold (in-sample) | 71 | 0.89 |
-| **behavioural rule, threshold refit per fold** | **64** | **0.80** (95% CI 0.70–0.87) |
-| majority label of the training fold | 59 | 0.74 |
-| text control: 3 features, pooled logistic | 57 | 0.71 |
-| text control: problem length, threshold refit per fold | 46 | 0.58 |
-| white-box: label-free difficulty direction, DeepSeek prompt states | 57 | 0.71 |
-| white-box: label-free difficulty direction, Skywork prompt states | 48 | 0.60 |
-| white-box: robustness probe (PCA-16 + logistic), Skywork prompt states | 51 | 0.64 |
-| white-box: robustness probe (PCA-16 + logistic), DeepSeek prompt states | 45 | 0.56 |
+**One protocol for every method.** Every method is scored on the **same 80 labelled public rows** with the **same folds** (one per problem
+template, numbers masked). Nothing fitted sees a test fold's labels: label-free scores get a per-configuration threshold fitted on the
+training rows; supervised models (text control, probe) are fitted on the training rows and get **nested** thresholds from inner
+out-of-fold scores. Thresholds maximise accuracy, then balanced accuracy, then take the median tied value ([`eda/protocol.py`](eda/protocol.py)).
 
-White-box readouts use the last prompt token at the pre-specified middle layer (no layer search) and are refit inside the same folds; the
-difficulty direction is fit without labels on 262 MathArena problems outside the labelled templates. Threshold-free pooled AUCs: text control
-0.80, difficulty direction 0.81 (DeepSeek) and 0.70 (Skywork), robustness probe 0.69 (DeepSeek) and 0.67 (Skywork).
+<p align="center"><img src="docs/figs/one_protocol.png" width="720" alt="Every method under one protocol"/></p>
 
-Two things are worth stating plainly. The behavioural rules beat both controls overall, but **not everywhere**: on Skywork and gpt-oss low the
-text control or the majority label does as well or better, and on public rows — where labels mostly follow the problem — a problem-level
-text model is a strong baseline. Validation is built the other way (mixed labels per problem), which is where configuration-specific
-measurement matters.
+| method | evidence | correct / 80 [95% CI] | AUC |
+|---|---|:---:|:---:|
+| behavioural rules | calibration runs (as submitted) | 64 [0.70, 0.87] | — |
+| **behavioural rules** | **fresh seeds for Qwen and DeepSeek** | **53–54 [0.55, 0.77]** | — |
+| majority label of the training fold | — | 59 [0.63, 0.82] | — |
+| text control (3 counts, logistic, nested) | problem text | 63 [0.69, 0.86] | 0.80 |
+| problem length | problem text | 53 [0.55, 0.76] | 0.65 |
+| difficulty direction, DeepSeek prompt states | hidden state | 57 [0.61, 0.80] | 0.81 |
+| difficulty direction, Skywork prompt states | hidden state | 48 [0.49, 0.70] | 0.70 |
+| robustness probe, DeepSeek prompt states (nested) | hidden state | 52 [0.54, 0.75] | 0.69 |
+| robustness probe, Skywork prompt states (nested) | hidden state | 51 [0.53, 0.73] | 0.67 |
+
+**Resampled runs** ([`eda/resample_runs.py`](eda/resample_runs.py)) draw deployed-size runs from the fresh attempt pool. They estimate
+spread *conditional on that pool* and add no independent seeds or labelled problems: Qwen 8.2/12 on average (5–95%: 7–9, AUC 0.76),
+DeepSeek 7.4/10 (6–9, AUC 0.82).
+
+**What this does and does not show.** Public labels mostly follow the problem (3 of 28 templates, 1 of 33 exact prompts carry mixed labels),
+so problem-level scores rank well here and the public rows give only weak evidence for separating problem-level from
+configuration-specific signals. Each configuration has 7–15 rows with as few as two spurious ones, so a threshold chosen on one run need
+not hold on the next. Sampling variability and these small calibration sets both contribute to the optimism of the calibration numbers.
+The ceiling on predictors that give every configuration of a problem the same verdict is unaffected.
 
 ## What the numbers are and are not
 
 | statement | status |
 |---|---|
 | 17/21 is a held-out score | **No.** Validation scores were seen while choosing every version. In late October we also reconstructed validation labels from community-queue scores and used them for some v2–v3 choices (for example the Skywork 8,192-token cap); we stopped once we read the challenge's leakage rule. Treat 17/21 as a development score. |
-| thresholds are well calibrated | **Partly.** 7–15 public rows per configuration, as few as 2 negatives (Olmo, gpt-oss low and high). Olmo's 9/9 is not informative. |
-| the signals measure robustness | **No — reliability.** They estimate how reliably the configuration handles the *original* problem. Reliable-but-fragile cases are missed. |
-| hidden states carry no signal | **Not shown.** Our prompt-state probes were problem-level and matched text controls on public rows; configuration-specific internal probes were not tested. |
-| the expert "no solution" perturbation is covered | **No.** The organisers confirmed it is not applied to the public training labels our thresholds are calibrated on. |
+| the public calibration accuracies hold on a rerun | **No.** Fresh seeds bring Qwen from 11/12 to 8/12 and DeepSeek from 9/10 to 7/10, the majority level. |
+| the behavioural rules beat the controls on public data | **No.** With fresh seeds and thresholds refit inside folds they classify 53–54/80, below the majority label (59) and the text control (63). |
+| forced-answer readiness is a general signal | **No.** Some ranking information on DeepSeek (AUC 0.81); none on Skywork or Qwen. |
+| the signals measure robustness | **No — reliability on the original problem.** Reliable-but-fragile cases are missed. |
+| the reruns replicate the grader | **No.** They used vLLM fp16 on Kaggle T4s; the grader runs HF transformers bf16. |
+| the expert "no solution" perturbation is covered | **No.** The organisers confirmed it is not applied to the public training labels. |
 
 <details>
 <summary><b>Calibration versus deployment — every difference, documented</b></summary>
@@ -206,7 +223,7 @@ measurement matters.
 | gpt-oss medium | natural finishing within 3,072 tokens in those logs | entering the final channel within 3,072 tokens |
 | Skywork | closure within 8,192 tokens | same; the cap dates from the period when reconstructed validation labels were in use |
 
-[`eda/build_params.py`](eda/build_params.py) rebuilds every threshold from the public readings and checks it against `params.json`.
+[`eda/build_params.py`](eda/build_params.py) checks that every threshold in `params.json` lies in a best-accuracy interval of its calibration run — a compatibility check, not a unique regeneration of the historical choices.
 </details>
 
 ## Repository map
@@ -225,7 +242,7 @@ flowchart TB
     subgraph CPU["CPU analysis · seconds"]
         AN["eda/*_analyze.py<br/>per-rule readings"]
         BP["eda/build_params.py<br/>calibration"]
-        CV["eda/cv_unified.py<br/>one setup for every method"]
+        CV["eda/cv_unified.py · seed_variance.py<br/>one protocol, fresh seeds"]
     end
     PJ["submission/params.json"]
     SUB["submission/solution.py<br/>Codabench bundle"]
@@ -238,7 +255,7 @@ flowchart TB
 .
 ├── submission/                  Codabench bundle (v9): solution.py, params.json (+ params_v8.json), fast7b.py (MIT), cgdecode.py
 ├── kaggle/                      GPU experiment scripts (Kaggle 2×T4, vLLM); K17/K18 are the camera-ready reruns
-├── eda/                         CPU analysis: per-rule readings, calibration, unified CV, README figures
+├── eda/                         CPU analysis: protocol.py (shared folds/thresholds), readings, unified CV, seeds, resampling, figures
 ├── kaggle_dataset/aimo-interp-kit/   public inputs + small helper module + organiser solve prompt
 ├── data/train-main-v2/old/      the 82-row public snapshot used for the gpt-oss calibration
 ├── logbook/raw/                 our generated readings (parquet / npz); logbook/eda_outputs/ derived tables
@@ -252,7 +269,7 @@ flowchart TB
 
 ```bash
 python -m pip install -r requirements.txt
-bash reproduce.sh            # runs every analysis below in order
+bash reproduce.sh            # verifies input checksums (MANIFEST.sha256), then runs every analysis below
 ```
 
 | command | reproduces |
@@ -261,8 +278,10 @@ bash reproduce.sh            # runs every analysis below in order
 | `python eda/k12_analyze.py` | DeepSeek readiness reading (9/10, AUC 0.93) and `k12_features.csv` |
 | `python eda/k07_analyze.py` | Skywork and Olmo closure readings |
 | `python eda/econ_public_readings.py` | gpt-oss readings from the public logs |
-| `python eda/build_params.py` | every threshold in `params.json`, with calibration-versus-deployment notes |
-| `python eda/cv_unified.py` | the unified leave-one-template-out table (all methods, same rows and folds) |
+| `python eda/cv_unified.py` | one protocol for every method (fresh seeds primary, nested thresholds for supervised models) |
+| `python eda/seed_variance.py` | independent-seed reruns, decision changes, readiness transfer tests |
+| `python eda/resample_runs.py` | resampled deployed-size runs (conditional on the attempt pool) |
+| `python eda/build_params.py` | threshold compatibility check and every calibration-versus-deployment difference |
 | `python eda/k13_analyze.py`, `python eda/k16_analyze.py` | prediction rates on 85 harder unlabelled problems; Qwen cap comparison |
 | `python eda/make_readme_figs.py` | the figures in this README |
 
@@ -291,7 +310,7 @@ sample — the self-check must run before any sampling.
 
 ```bibtex
 @inproceedings{kanojia2026sameproblem,
-  title     = {Same Problem, Different Verdicts: Predicting Robustness from a Model's Own Behaviour},
+  title     = {Same Problem, Different Verdicts: Evaluating Behavioural Signals for Robustness Prediction},
   author    = {Kanojia, Vaibhav},
   booktitle = {NeurIPS 2026 Workshop: AIMO Interpretability Challenge},
   year      = {2026}

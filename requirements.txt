@@ -1,9 +1,10 @@
-# CPU analysis (every table and figure from the shipped readings)
-numpy>=1.26
-pandas>=2.1
-pyarrow>=14
-scikit-learn>=1.4
-matplotlib>=3.8
-tabulate>=0.9
-# GPU scripts (kaggle/K*.py) install vLLM in their own environment; the submission targets the
-# organisers' image: torch 2.12 + CUDA 13.2, transformers 5.13.
+# CPU analysis: exact versions used for every number in the paper (Python 3.10.11). `bash reproduce.sh` checks out against these.
+numpy==2.2.6
+pandas==2.3.3
+pyarrow==25.0.1
+scikit-learn==1.7.2
+matplotlib==3.10.9
+tabulate==0.10.0
+# GPU scripts (kaggle/K*.py) install vLLM in their own environment on Kaggle 2xT4: K10-K16 vllm 0.32.0; K17 Qwen vllm==0.32.0
+# (pinned via AIMO_VLLM; vllm 0.34 fails to build a flashinfer kernel for Qwen3.5 on T4), K17 DeepSeek/Skywork vllm 0.34.0.
+# The submission targets the organisers' grader image: torch 2.12.1 + CUDA 13.2, transformers 5.13.0.

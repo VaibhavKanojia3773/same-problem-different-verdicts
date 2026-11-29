@@ -30,33 +30,71 @@ def clean(ax, grid_axis="x"):
     ax.tick_params(length=0)
 
 
-# 1 · cross-validated accuracy per configuration (same rows, same folds)
-S = pd.read_csv(ROOT / "logbook" / "eda_outputs" / "cv_unified" / "summary.csv")
-names = {"Qwen3.5-4B": "Qwen3.5-4B", "DeepSeek-R1-0528-Qwen3-8B": "DeepSeek-R1-8B", "Skywork-OR1-Math-7B": "Skywork-OR1-7B",
-         "Olmo-3-7B-Think": "Olmo-3-7B-Think", "gpt-oss-120b|low": "gpt-oss · low", "gpt-oss-120b|medium": "gpt-oss · medium",
-         "gpt-oss-120b|high": "gpt-oss · high (prior)"}
-S = S.iloc[::-1].reset_index(drop=True)
-y = np.arange(len(S))
-h = 0.24
-fig, ax = plt.subplots(figsize=(7.6, 4.6))
-series = [("rule_cv", "Behavioural rule (threshold refit per fold)", BLUE), ("text3_cv", "Text control (3 features, logistic)", ORANGE),
-          ("majority_cv", "Majority label of the training fold", AQUA)]
-for i, (col, lab, c) in enumerate(series):
-    v = S[col] / S.n * 100
-    ax.barh(y + (1 - i) * (h + 0.04), v, height=h, color=c, label=lab, edgecolor=SURF, linewidth=2)
-    if col == "rule_cv":
-        for yy, vv, k, n in zip(y, v, S[col], S.n):
-            ax.text(vv + 1.2, yy + (h + 0.04), f"{k}/{n}", va="center", fontsize=8.5, color=INK2)
-ax.set_yticks(y)
-ax.set_yticklabels([names[c] for c in S.cfg])
-ax.set_xlim(0, 108)
-ax.set_xticks([0, 25, 50, 75, 100])
-ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
-ax.set_xlabel("Leave-one-template-out accuracy on labelled public rows")
+# 1 · the seed audit: calibration run vs fresh seeds vs majority label (frozen deployed rule, public rows)
+CV = ROOT / "logbook" / "eda_outputs" / "cv_unified"
+S = pd.read_csv(CV / "summary.csv")
+fig, ax = plt.subplots(figsize=(7.6, 2.7))
+rows_ = [("DeepSeek-R1-0528-Qwen3-8B", "DeepSeek readiness"), ("Qwen3.5-4B", "Qwen quick-finish")]
+for yy, (cfg, name) in enumerate(rows_):
+    d = S[S.cfg == cfg]
+    n = int(d.n.iloc[0])
+    maj = int(d.majority.iloc[0]) / n * 100
+    cal = d[d.source == "calibration run"].frozen.iloc[0] / n * 100
+    fr = (d[d.source.str.startswith("fresh")].frozen / n * 100).tolist()
+    ax.plot([min(fr + [maj]), cal], [yy, yy], color=GRID, lw=2, zorder=1)
+    ax.scatter([maj], [yy], marker="|", s=420, color=AQUA, linewidths=3, zorder=2, label="majority label" if yy == 0 else None)
+    ax.scatter(fr, [yy + 0.0] * len(fr), s=90, color=BLUE, edgecolor=SURF, linewidth=2, zorder=3, label="fresh seeds 101 and 202" if yy == 0 else None)
+    ax.scatter([cal], [yy], s=90, color=ORANGE, edgecolor=SURF, linewidth=2, zorder=3, label="calibration run (threshold chosen here)" if yy == 0 else None)
+    ax.text(cal + 1.5, yy + 0.18, f"{int(d[d.source == 'calibration run'].frozen.iloc[0])}/{n}", fontsize=8.5, color=INK2)
+    ax.text(fr[0] - 1.5, yy + 0.18, f"{int(d[d.source.str.startswith('fresh')].frozen.iloc[0])}/{n}", fontsize=8.5, color=INK2, ha="right")
+ax.set_yticks(range(len(rows_)))
+ax.set_yticklabels([n for _, n in rows_])
+ax.set_ylim(-0.6, 1.5)
+ax.set_xlim(55, 100)
+ax.set_xticks([60, 70, 80, 90, 100])
+ax.set_xticklabels(["60%", "70%", "80%", "90%", "100%"])
+ax.set_xlabel("Deployed rule, accuracy on the configuration's labelled public rows")
 clean(ax)
-ax.legend(loc="lower center", bbox_to_anchor=(0.42, 1.0), ncol=1, frameon=False, fontsize=9)
+ax.legend(loc="lower center", frameon=False, fontsize=8.5, ncol=3, bbox_to_anchor=(0.45, 1.0))
 fig.tight_layout()
-fig.savefig(OUT / "cv_by_configuration.png", dpi=200)
+fig.savefig(OUT / "seed_audit.png", dpi=200)
+plt.close(fig)
+old = OUT / "cv_by_configuration.png"
+if old.exists():
+    old.unlink()
+
+# 1b · every method under one protocol (80 public rows, leave-one-template-out, nothing fitted on the test fold)
+PO = pd.read_csv(CV / "pooled.csv")
+C = pd.read_csv(CV / "controls.csv")
+fresh = PO[PO.evidence.str.startswith("fresh")].refit
+items = [("Behavioural rules · fresh seeds", float(fresh.mean()), (int(fresh.min()), int(fresh.max())), BLUE),
+         ("Behavioural rules · calibration runs", float(PO[PO.evidence.str.startswith("calibration")].refit.iloc[0]), None, ORANGE)]
+lab_ = {"text control (3 counts, logistic) (nested)": "Text control (3 counts)", "majority label of the training fold": "Majority label",
+        "difficulty direction, DeepSeek states": "Difficulty direction · DeepSeek states", "problem length": "Problem length",
+        "robustness probe, DeepSeek states (nested)": "Robustness probe · DeepSeek states", "robustness probe, Skywork states (nested)": "Robustness probe · Skywork states",
+        "difficulty direction, Skywork states": "Difficulty direction · Skywork states"}
+for m, c in zip(C.method, C.correct):
+    items.append((lab_.get(m, m), float(c), None, INK2 if "Majority" in lab_.get(m, m) else "#9a9893"))
+items = sorted(items, key=lambda t: t[1])
+fig, ax = plt.subplots(figsize=(7.2, 3.6))
+for yy, (name, v, rng_, col) in enumerate(items):
+    if rng_:
+        ax.plot(list(rng_), [yy, yy], color=col, lw=2, zorder=2)
+        ax.scatter(list(rng_), [yy, yy], s=70, color=col, edgecolor=SURF, linewidth=2, zorder=3)
+    else:
+        ax.scatter([v], [yy], s=70, color=col, edgecolor=SURF, linewidth=2, zorder=3)
+    txt = f"{rng_[0]}–{rng_[1]}" if rng_ else f"{int(v)}"
+    ax.text((rng_[1] if rng_ else v) + 0.6, yy, txt, va="center", fontsize=8.5, color=INK2)
+ax.set_yticks(range(len(items)))
+ax.set_yticklabels([t[0] for t in items])
+ax.axvline(59, color=AQUA, lw=1.5, ls=(0, (4, 3)))
+ax.set_xlim(45, 68)
+ax.set_xlabel("Correct of 80 public rows (refit inside folds)")
+clean(ax, "x")
+ax.text(59.3, len(items) - 0.45, "majority 59", fontsize=8, color=INK2)
+clean(ax)
+fig.tight_layout()
+fig.savefig(OUT / "one_protocol.png", dpi=200)
 plt.close(fig)
 
 # 2 · DeepSeek forced-answer readiness on its labelled public cases
