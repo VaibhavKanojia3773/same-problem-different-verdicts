@@ -321,5 +321,4 @@ sample — the self-check must run before any sampling.
 
 Thanks to the AIMO Interpretability Challenge organisers for the task, the public data and their clarifications. The grouped-attention KV
 cache (`submission/fast7b.py`) and the public gpt-oss per-attempt logs come from another participant's public repository (EconLearn,
-MIT; licences included and files used unchanged). Our code is released under the [MIT licence](LICENSE). AI assistance (Claude, through
-Claude Code) was used for coding, analysis and drafting; every result here was checked by the author.
+MIT; licences included and files used unchanged). Our code is released under the [MIT licence](LICENSE).
