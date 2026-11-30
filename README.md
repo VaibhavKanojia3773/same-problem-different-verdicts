@@ -106,7 +106,7 @@ flowchart LR
 - **Answer:** the last `ANSWER:` line, else the last `\boxed{}` expression, else the last integer.
 - **Strict parse:** first non-empty line, strip `\boxed{}`, `*`, `$` and commas; accept a signed integer, or (case-insensitively) `NaN`, `none`, `no solution`; anything else is invalid.
 - **Agreement:** *G* = Σₐ vₐ(vₐ−1) / (K(K−1)), where vₐ counts closed attempts with answer *a*; other attempts count as disagreement.
-- **Budget:** 150 s target per case (the limit is 170 s); any exception returns the configuration's public prior.
+- **Budget:** 150 s target per case (the limit is 170 s); any exception returns the configuration's configured fallback label (spurious for Qwen and DeepSeek, robust otherwise).
 
 Every rule and threshold lives in [`submission/params.json`](submission/params.json).
 </details>
