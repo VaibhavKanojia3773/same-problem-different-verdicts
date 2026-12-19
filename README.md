@@ -1,16 +1,21 @@
 <div align="center">
 
+<a href="https://aimo-interp.github.io/winners.html#2-same-problem-different-verdicts-evaluating-behavioural-signals-for-robustness-prediction"><img src="docs/figs/banner.png" width="100%" alt="Same Problem, Different Verdicts. 2nd Prize, Main Track, AIMO Interpretability Challenge. Award talk at NeurIPS 2026. 75.0% accuracy on the hidden test set."/></a>
+
 # Same Problem, Different Verdicts
 
 ### Evaluating behavioural signals for robustness prediction
 
-**NeurIPS 2026 Workshop · AIMO Interpretability Challenge · Main track**
+**🥈 2nd Prize, Main Track · 🎤 Award talk at NeurIPS 2026 · AIMO Interpretability Challenge**
 
-[![Workshop](https://img.shields.io/badge/NeurIPS%202026-AIMO%20Interpretability%20Challenge-2a78d6)](https://aimo-interp.github.io/)
+[![2nd Prize](https://img.shields.io/badge/2nd%20Prize-Main%20Track-c9a227)](https://aimo-interp.github.io/winners.html#2-same-problem-different-verdicts-evaluating-behavioural-signals-for-robustness-prediction)
+[![Award talk](https://img.shields.io/badge/NeurIPS%202026-award%20talk-2a78d6)](https://aimo-interp.github.io/#program-awards)
 [![Hidden test](https://img.shields.io/badge/hidden%20test-75.0%25%20accuracy-1baf7a)](#results)
-[![Audit](https://img.shields.io/badge/public--data%20audit-fresh%20seeds%20%C2%B7%20one%20protocol-eb6834)](#auditing-the-public-evidence)
+[![Paper](https://img.shields.io/badge/paper-OpenReview-8c1b13)](https://openreview.net/forum?id=y3pqaKSzgI)
 [![Python](https://img.shields.io/badge/python-3.10%2B-52514e)](requirements.txt)
 [![License](https://img.shields.io/badge/license-MIT-52514e)](LICENSE)
+
+[**Paper**](https://openreview.net/forum?id=y3pqaKSzgI) · [**Results**](#results) · [**Method**](#the-classifier) · [**Audit**](#auditing-the-public-evidence) · [**Reproduce**](#reproduce) · [**Cite**](#citation)
 
 </div>
 
@@ -29,8 +34,16 @@
 </tr>
 </table>
 
+## Recognition
+
+| | |
+|---|---|
+| 🥈 **2nd Prize, Main Track** | Awarded by the organisers of the NeurIPS 2026 AIMO Interpretability Challenge, over all five reasoning models from 4B to 120B parameters ([announcement](https://aimo-interp.github.io/winners.html#2-same-problem-different-verdicts-evaluating-behavioural-signals-for-robustness-prediction)) |
+| 🎤 **Award talk, NeurIPS 2026** | Oral presentation in a dedicated slot of the competition workshop's Awards Ceremony, 12 December 2026 ([program](https://aimo-interp.github.io/#program-awards)) |
+| 📊 **75.0% on the hidden test** | 89 unseen problem–configuration pairs, where a constant prediction scores 50% ([leaderboard](https://aimo-interp.github.io/#leaderboard)) |
+
 ## Contents
-- [The problem](#the-problem) · [The classifier](#the-classifier) · [Forced-answer readiness](#forced-answer-readiness)
+- [Recognition](#recognition) · [The problem](#the-problem) · [The classifier](#the-classifier) · [Forced-answer readiness](#forced-answer-readiness)
 - [Results](#results) · [Auditing the public evidence](#auditing-the-public-evidence) · [What the numbers are and are not](#what-the-numbers-are-and-are-not)
 - [Repository map](#repository-map) · [Reproduce](#reproduce) · [Engineering on the grader](#engineering-on-the-grader)
 - [Citation](#citation) · [Acknowledgements and licences](#acknowledgements-and-licences)
@@ -331,7 +344,9 @@ sample — the self-check must run before any sampling.
   title     = {Same Problem, Different Verdicts: Evaluating Behavioural Signals for Robustness Prediction},
   author    = {Kanojia, Vaibhav},
   booktitle = {NeurIPS 2026 Workshop: AIMO Interpretability Challenge},
-  year      = {2026}
+  year      = {2026},
+  note      = {2nd Prize, Main Track},
+  url       = {https://openreview.net/forum?id=y3pqaKSzgI}
 }
 ```
 
