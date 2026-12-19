@@ -7,7 +7,7 @@
 **NeurIPS 2026 Workshop · AIMO Interpretability Challenge · Main track**
 
 [![Workshop](https://img.shields.io/badge/NeurIPS%202026-AIMO%20Interpretability%20Challenge-2a78d6)](https://aimo-interp.github.io/)
-[![Main validation](https://img.shields.io/badge/Main%20validation-17%2F21%20(development%20score)-1baf7a)](#results)
+[![Hidden test](https://img.shields.io/badge/hidden%20test-75.0%25%20accuracy-1baf7a)](#results)
 [![Audit](https://img.shields.io/badge/public--data%20audit-fresh%20seeds%20%C2%B7%20one%20protocol-eb6834)](#auditing-the-public-evidence)
 [![Python](https://img.shields.io/badge/python-3.10%2B-52514e)](requirements.txt)
 [![License](https://img.shields.io/badge/license-MIT-52514e)](LICENSE)
@@ -23,7 +23,7 @@
 
 <table>
 <tr>
-<td width="33%" align="center"><b>17 / 21</b><br/><sub>Main-track validation — a development score (majority rule 11)</sub></td>
+<td width="33%" align="center"><b>75.0%</b><br/><sub>accuracy on the hidden Main-track test (89 cases; balanced, so a constant prediction scores 50%)</sub></td>
 <td width="33%" align="center"><b>11/12 → 8/12</b><br/><sub>Qwen rule: calibration run vs fresh seeds (DeepSeek 9/10 → 7/10); majority 8 and 7</sub></td>
 <td width="33%" align="center"><b>53–54 / 80</b><br/><sub>fresh-seed rules, thresholds refit per fold — below majority (59) and a text control (63)</sub></td>
 </tr>
@@ -58,7 +58,7 @@ hidden-state predictors stayed at the majority level in our development runs (10
 
 **Our answer:** measure the configuration itself. In older organiser sets that report base accuracy, every robust case was solved perfectly on
 the unperturbed problem (9/9 and 36/36), while many spurious cases were too (8/19 and 102/105). Reliability on the original problem is
-necessary but not sufficient — and it is configuration-specific and cheap to estimate from the configuration's own attempts.
+therefore a useful clue, not proof — and it is configuration-specific and cheap to estimate from the configuration's own attempts.
 
 ## The classifier
 
@@ -149,6 +149,23 @@ Validity is a property of the answer's **format**, not its correctness, so the s
 > was also chosen after scoring several readings on these 10 rows; the pre-registered reading scored 5/10.
 
 ## Results
+
+### Hidden Main-track test
+
+The organisers ran the submitted classifier offline on 89 problem–configuration pairs. We saw neither the problems nor the labels. The table
+puts the [test score](https://aimo-interp.github.io/#leaderboard) next to the same seven rules on the 80 public rows ([`eda/balanced_accuracy.py`](eda/balanced_accuracy.py)).
+
+| evidence | thresholds | correct | balanced accuracy |
+|---|---|:---:|:---:|
+| any constant prediction | — | — | 50.0% |
+| public rows, calibration runs | frozen | 71/80 | 84.7% |
+| public rows, fresh seeds 101 · 202 | frozen | 66/80 · 66/80 | 75.9% · 77.4% |
+| public rows, calibration runs | refit inside folds | 64/80 | 78.8% |
+| public rows, fresh seeds 101 · 202 | refit inside folds | 54/80 · 53/80 | 62.6% · 60.3% |
+| **hidden Main test (89 cases)** | **frozen** | — | **75.0%** |
+
+The frozen thresholds were chosen on these public rows, and fresh seeds exist only for Qwen and DeepSeek. The test result is one aggregate
+score without a breakdown by configuration or class, so it cannot be credited to a single rule, readiness included.
 
 ### Main-track validation (development score)
 
@@ -279,6 +296,7 @@ bash reproduce.sh            # verifies input checksums (MANIFEST.sha256), then 
 | `python eda/k07_analyze.py` | Skywork and Olmo closure readings |
 | `python eda/econ_public_readings.py` | gpt-oss readings from the public logs |
 | `python eda/cv_unified.py` | one protocol for every method (fresh seeds primary, nested thresholds for supervised models) |
+| `python eda/balanced_accuracy.py` | balanced accuracy of the seven rules on the public rows (frozen and refit thresholds) |
 | `python eda/seed_variance.py` | independent-seed reruns, decision changes, readiness transfer tests |
 | `python eda/resample_runs.py` | resampled deployed-size runs (conditional on the attempt pool) |
 | `python eda/build_params.py` | threshold compatibility check and every calibration-versus-deployment difference |
